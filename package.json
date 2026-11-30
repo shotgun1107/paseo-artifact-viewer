@@ -1,6 +1,6 @@
 {
   "name": "paseo-artifact-viewer",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "type": "module",
   "description": "Preview and edit HTML and React artifacts from Paseo conversations and files.",
   "license": "MIT",

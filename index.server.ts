@@ -3011,7 +3011,7 @@ var require_build = __commonJS({
 import { homedir } from "node:os";
 import { join, resolve as resolve4, isAbsolute } from "node:path";
 
-// shared/language.ts
+// src/shared/language.ts
 function artifactLocale(tag) {
   return tag?.trim().split("-")[0].toLowerCase() === "ko" ? "ko" : "en";
 }
@@ -3019,7 +3019,7 @@ function localized(locale, en, ko) {
   return artifactLocale(locale) === "ko" ? ko : en;
 }
 
-// server/artifact-identity.ts
+// src/server/artifact-identity.ts
 import { createHash } from "node:crypto";
 function noticeId(artifactId, version2) {
   return `artifact:${artifactId}:${version2}`;
@@ -3034,14 +3034,14 @@ function requestKey(...parts) {
   return JSON.stringify(parts);
 }
 
-// server/repository.ts
+// src/server/repository.ts
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
 
-// server/library.ts
+// src/server/library.ts
 var import_saxes = __toESM(require_saxes(), 1);
 var maxThumbnailBytes = 8192;
 var staticElements = new Set("svg g path rect circle ellipse line polyline polygon title desc text tspan".split(" "));
@@ -3127,7 +3127,7 @@ async function withSourceNames(items, paseo, locale) {
   });
 }
 
-// server/repository.ts
+// src/server/repository.ts
 var legacyIdsColumn = `(SELECT json_group_array(id) FROM (
   SELECT DISTINCT alias.value AS id
   FROM requests r, json_each(json_array(
@@ -3548,7 +3548,7 @@ var SqliteArtifactRepository = class {
   }
 };
 
-// server/timeline-pages.ts
+// src/server/timeline-pages.ts
 function checkTimelinePage(page2, epoch, locale) {
   if (!epoch || page2.error || page2.epoch !== epoch || page2.staleCursor || page2.gap || page2.reset) {
     throw new Error(localized(
@@ -3578,7 +3578,7 @@ async function* timelinePages(timeline, maxPages = Infinity, locale) {
   }
 }
 
-// shared/artifacts.ts
+// src/shared/artifacts.ts
 var MAX_SOURCE_LENGTH = 512e3;
 function fingerprint(value) {
   let hash2 = 2166136261;
@@ -3637,7 +3637,7 @@ function extractArtifacts(text, sourceId, locale) {
   return found.sort((a, b) => (a.sourceRange?.[0] ?? 0) - (b.sourceRange?.[0] ?? 0));
 }
 
-// server/card-placements.ts
+// src/server/card-placements.ts
 var publishNames = /* @__PURE__ */ new Set(["paseo.artifact_publish", "mcp__paseo__artifact_publish", "artifact_publish"]);
 function object(value) {
   return value !== null && typeof value === "object" ? value : void 0;
@@ -3755,7 +3755,7 @@ async function readCardPlacements(repo, sessionId, timeline) {
   return resolve2(sources, pages.reverse().flat(), live, sessionId, running);
 }
 
-// server/placement-queries.ts
+// src/server/placement-queries.ts
 var PlacementQueries = class {
   constructor(catalog) {
     this.catalog = catalog;
@@ -3819,10 +3819,10 @@ var PlacementQueries = class {
   }
 };
 
-// server/service.ts
+// src/server/service.ts
 import { z as z2 } from "zod";
 
-// server/linked-files.ts
+// src/server/linked-files.ts
 import { posix, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 var artifactWord = /아티팩트|아티펙트|\bartifacts?\b/i;
@@ -3893,7 +3893,7 @@ var LinkedFiles = class {
   }
 };
 
-// server/import-history.ts
+// src/server/import-history.ts
 async function importHistory(repository, sessionId, handle, ending, currentTurn, stopped, log) {
   const turnToken = ending?.token ?? null;
   const providerTurnId = ending?.providerId ?? null;
@@ -3988,7 +3988,7 @@ async function importHistory(repository, sessionId, handle, ending, currentTurn,
   return { committed, conflicts, truncated };
 }
 
-// shared/contracts.ts
+// src/shared/contracts.ts
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 var sessionSchema = z.string().min(1).max(256);
@@ -4074,7 +4074,7 @@ var artifactRestoreVersion = defineRpc({
 var artifactSaveEdit = defineRpc({ name: "artifact.save_edit", input: z.object({ sessionId: sessionSchema, artifactId: z.string(), baseVersion: z.number().int().positive(), content: contentSchema, clientMutationId: z.string().min(1).max(128) }), output: mutationSchema });
 var artifactBackfill = defineRpc({ name: "artifact.backfill", input: z.object({ sessionId: sessionSchema }), output: z.object({ committed: z.number().int().nonnegative(), conflicts: z.number().int().nonnegative(), truncated: z.boolean() }) });
 
-// server/service.ts
+// src/server/service.ts
 var ArtifactService = class {
   constructor(repository, log = console.warn) {
     this.repository = repository;
@@ -4228,10 +4228,10 @@ var ArtifactService = class {
   }
 };
 
-// server/register.ts
+// src/server/register.ts
 import { defineAgentTool } from "@getpaseo/plugin/server";
 
-// shared/html-policy.ts
+// src/shared/html-policy.ts
 function htmlPolicy(allowExternal, hostFrame = false) {
   const https = allowExternal ? " https:" : "";
   return [
@@ -4307,7 +4307,7 @@ var blockedResourceScript = String.raw`(function artifactBlockedResources(report
   });
 })`;
 
-// server/web-document.ts
+// src/server/web-document.ts
 var TEXT = {
   en: {
     title: "Artifact document",
@@ -4377,7 +4377,7 @@ function webDocument(content, format, locale) {
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; connect-src 'none'; frame-src about:; base-uri 'none'; form-action 'none'; object-src 'none'"><title>${attr(t2.title)}</title><style>${STYLE}</style></head><body><div class="bar" role="region" aria-label="${attr(t2.region)}"><p id="m" aria-live="polite"></p><button id="b" type="button"></button></div><div class="stage"><iframe id="f" title="${attr(t2.title)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><div id="i" class="idle" hidden>${attr(t2.idle)}</div></div><script>window.__av=${js(config)};${SCRIPT}</script></body></html>`;
 }
 
-// server/web-preview.ts
+// src/server/web-preview.ts
 import { createServer } from "node:http";
 import { randomBytes as randomBytes2 } from "node:crypto";
 
@@ -24639,7 +24639,7 @@ function getSucraseContext(code, options) {
   return { tokenProcessor, scopes, nameManager, importProcessor, helperManager };
 }
 
-// server/web-preview.ts
+// src/server/web-preview.ts
 var ttl = 10 * 6e4;
 var policy = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' blob: https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; connect-src 'none'; worker-src 'none'; frame-src 'self' about:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 var imports = {
@@ -24735,7 +24735,7 @@ var LocalWebPreview = class {
   }
 };
 
-// shared/sidebar.ts
+// src/shared/sidebar.ts
 import { defineRpc as defineRpc2, defineSubscription as defineSubscription2 } from "@getpaseo/plugin";
 import { z as z3 } from "zod";
 var id = z3.string().min(1).max(256);
@@ -24768,7 +24768,7 @@ var openResult = z3.object({
 });
 var sidebarOpen = defineRpc2({ name: "artifact.open", input: openInput.extend({ sessionId: id }), output: openResult });
 
-// server/sidebar.ts
+// src/server/sidebar.ts
 import { randomUUID } from "node:crypto";
 var SidebarBroker = class _SidebarBroker {
   constructor(readOutcome, timeoutMs, foregroundWaitMs, queueMs) {
@@ -24931,7 +24931,7 @@ var SidebarBroker = class _SidebarBroker {
   }
 };
 
-// shared/library.ts
+// src/shared/library.ts
 import { defineRpc as defineRpc3 } from "@getpaseo/plugin";
 import { z as z4 } from "zod";
 var artifact = summarySchema.omit({ legacyIds: true }).extend({ sessionId: z4.string().nullable() });
@@ -24958,7 +24958,7 @@ var artifactLibraryGet = defineRpc3({
   output: z4.object({ artifact, version: versionSchema }).nullable()
 });
 
-// shared/agent-guide.ts
+// src/shared/agent-guide.ts
 var ARTIFACT_GUIDE_MARKER = "[paseo-artifact-viewer]";
 var koreanGuide = `${ARTIFACT_GUIDE_MARKER}
 \uC0AC\uC6A9\uC790\uAC00 \uC544\uD2F0\uD329\uD2B8\uB97C \uC694\uCCAD\uD558\uAC70\uB098 \uB300\uD654\uC5D0\uC11C \uC5F4\uC5B4 \uB2E4\uC2DC \uC4F8 \uB3C5\uB9BD \uC2E4\uD589\uD615 \uACB0\uACFC\uBB3C(\uACC4\uC0B0\uAE30, \uC2DC\uBBAC\uB808\uC774\uD130, \uC2DC\uAC01\uD654 \uB4F1)\uC744 \uC6D0\uD558\uBA74 Paseo \uC544\uD2F0\uD329\uD2B8\uB85C \uC804\uB2EC\uD55C\uB2E4. \uC77C\uBC18 \uC9C8\uBB38\uC5D0\uB294 \uADF8\uB300\uB85C \uB2F5\uD558\uACE0, \uAE30\uC874 \uC571\uC758 \uCF54\uB4DC \uC218\uC815\uC774\uB098 \uD30C\uC77C\uB9CC \uC694\uCCAD\uD55C \uACBD\uC6B0\uC5D0\uB294 \uADF8 \uC694\uCCAD\uC744 \uB530\uB978\uB2E4.
@@ -24978,7 +24978,7 @@ function getArtifactGuide(locale) {
   return artifactLocale(locale) === "ko" ? koreanGuide : englishGuide;
 }
 
-// shared/locale.ts
+// src/shared/locale.ts
 import { defineRpc as defineRpc4 } from "@getpaseo/plugin";
 import { z as z5 } from "zod";
 var artifactSetLocale = defineRpc4({
@@ -24987,7 +24987,7 @@ var artifactSetLocale = defineRpc4({
   output: z5.object({ locale: z5.enum(["en", "ko"]) })
 });
 
-// server/register.ts
+// src/server/register.ts
 var guideLocaleKey = "paseo-artifact-viewer.guideLocale";
 function registerServer(server, service) {
   let fallback;

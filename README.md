@@ -1,32 +1,15 @@
 # Paseo Artifact Viewer
 
-Preview HTML, SVG and React artifacts beside a Paseo conversation, keep their revision history on the daemon, and browse them in the Artifacts library. For data access, external services and limitations, read the [English overview](OVERVIEW.md) or [한국어 소개](OVERVIEW.ko.md).
+Preview HTML, SVG, and React artifacts beside a Paseo conversation. Click an artifact card to open that version, or choose **Artifacts** in the sidebar to search the daemon's library.
 
-## Use the viewer
+Use `/artifact-guide` in a conversation that predates installation. Use `/artifact` to open the library. From the viewer, you can pin an artifact, export its source, or restore an earlier version as a new revision.
 
-Ask your agent to create an artifact. A completed publish produces a card under the reply. Click it to open that version beside the conversation. Select **Artifacts** in the sidebar to search the daemon-wide library. Opening a result there fills the main workspace. Back and Forward navigate between the result and the library.
+## Requirements and data
 
-Use `/artifact-guide` in a conversation that predates installation. `/artifact` opens the library. With a description, the command asks the current agent to make the artifact. Pin a result, export its source or restore an earlier version from the viewer. Restoring saves a new revision.
+This release supports Paseo hosts from 0.16.1 through 0.18.x with trusted plugins enabled and a daemon Node runtime that supports SQLite. See the [English overview](OVERVIEW.md) or [한국어 안내](OVERVIEW.ko.md) for platform limits, stored data, and external services.
 
-## Build and verify
+The database is at `$PASEO_HOME/plugin-data/paseo-artifact-viewer/artifacts.sqlite`. Use SQLite's online backup facility or stop the daemon before copying the database. Restoring an older backup rolls back artifact changes made since that backup.
 
-Use Node with built-in SQLite support and the versions recorded in the lockfile. The supported Paseo host range is `>=0.16.1 <0.18.0`.
+## Source and license
 
-```sh
-npm ci --ignore-scripts --no-audit --no-fund
-npm run typecheck
-npm test
-npm run build
-npm run verify:package
-npm run test:browser:package
-```
-
-Set `ARTIFACT_TEST_BROWSER` to a Chromium or Edge executable when the browser harness cannot find one. The build creates a distribution directory and a tarball with the client and server entries, listing media, documentation and license texts. The source package is private. Release checks should use the generated tarball.
-
-## Back up local data
-
-The daemon keeps its database at `$PASEO_HOME/plugin-data/paseo-artifact-viewer/artifacts.sqlite`. Use SQLite's online backup facility, or stop the daemon before making a filesystem backup. A live database can have committed changes in its WAL file. Keep a consistent backup and the previous plugin version before upgrading. Restoring an older snapshot also rolls back artifact changes made after the snapshot.
-
-## License
-
-This plugin is distributed under the [MIT license](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for design references, bundled components and font licensing. The distribution also includes the full dependency licenses in `THIRD_PARTY_LICENSES.txt`.
+The source and contribution instructions are on [GitHub](https://github.com/shotgun1107/paseo-artifact-viewer). See the [MIT license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md), and [bundled dependency licenses](THIRD_PARTY_LICENSES.txt).
