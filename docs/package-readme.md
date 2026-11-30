@@ -6,7 +6,7 @@ Use `/artifact-guide` in a conversation that predates installation. Use `/artifa
 
 ## Requirements and data
 
-This release supports Paseo hosts from 0.16.1 through 0.17.x with trusted plugins enabled and a daemon Node runtime that supports SQLite. See the [English overview](OVERVIEW.md) or [한국어 안내](OVERVIEW.ko.md) for platform limits, stored data, and external services.
+This release supports Paseo hosts from 0.16.1 through 0.18.x with trusted plugins enabled and a daemon Node runtime that supports SQLite. See the [English overview](OVERVIEW.md) or [한국어 안내](OVERVIEW.ko.md) for platform limits, stored data, and external services.
 
 The database is at `$PASEO_HOME/plugin-data/paseo-artifact-viewer/artifacts.sqlite`. Use SQLite's online backup facility or stop the daemon before copying the database. Restoring an older backup rolls back artifact changes made since that backup.
 

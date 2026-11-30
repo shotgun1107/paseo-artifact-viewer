@@ -10,7 +10,7 @@ When a turn ends, and when a conversation is opened and its artifacts are loaded
 
 ## What you need
 
-Use Paseo desktop or web with a compatible daemon. This version targets Paseo 0.16.1 through the 0.17 series and requires a daemon Node runtime with `node:sqlite`. Enable trusted plugins on the daemon. To open a version in a separate browser tab, the browser and daemon must be on the same computer.
+Use Paseo desktop or web with a compatible daemon. This version targets Paseo 0.16.1 through the 0.18 series and requires a daemon Node runtime with `node:sqlite`. Enable trusted plugins on the daemon. To open a version in a separate browser tab, the browser and daemon must be on the same computer.
 
 ## What gets stored and sent
 

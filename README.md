@@ -49,4 +49,6 @@ The daemon stores artifacts locally in SQLite. New agents receive a publishing g
 
 ## Development
 
+The 0.9.4 source patch supports Paseo 0.16.1 through 0.18.x and has been tested with the 0.18.1 daemon. The installation commands above target the published 0.9.3 release.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the source layout, local checks, and package build. The code is [MIT-licensed](LICENSE). Bundled dependencies and design references are listed in the [third-party notices](docs/third-party-notices.md).
