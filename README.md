@@ -12,20 +12,20 @@ Preview HTML, SVG, and React beside your [Paseo](https://github.com/getpaseo/pas
 
 ## Install
 
-Use Paseo desktop or web with a daemon running Paseo **0.16.1 through 0.18.x** and a Node runtime with SQLite support. Enable trusted plugins on the daemon, then install the [published release](https://www.npmjs.com/package/paseo-artifact-viewer/v/0.9.4).
+Use Paseo desktop or web with a daemon running Paseo **0.16.1 through 0.19.x** and a Node runtime with SQLite support. Enable trusted plugins on the daemon, then install the [published release](https://www.npmjs.com/package/paseo-artifact-viewer/v/0.9.5).
 
 ~~~sh
-paseo plugin add npm:paseo-artifact-viewer@0.9.4
+paseo plugin add npm:paseo-artifact-viewer@0.9.5
 ~~~
 
 <details>
 <summary>Install from GitHub</summary>
 
 ~~~sh
-paseo plugin add git:shotgun1107/paseo-artifact-viewer --ref v0.9.4
+paseo plugin add git:shotgun1107/paseo-artifact-viewer --ref v0.9.5
 ~~~
 
-For a folder install, extract the [release archive](https://github.com/shotgun1107/paseo-artifact-viewer/releases/tag/v0.9.4) and select its `package` directory.
+For a folder install, extract the [release archive](https://github.com/shotgun1107/paseo-artifact-viewer/releases/tag/v0.9.5) and select its `package` directory.
 
 </details>
 
@@ -48,7 +48,5 @@ For a folder install, extract the [release archive](https://github.com/shotgun11
 The daemon stores artifacts locally in SQLite. New agents receive a publishing guide in their stored instructions. HTML and SVG previews start with external resources blocked. In-app React previews send source to CodeSandbox after consent. See the [user guide](docs/overview.md) for storage, external requests, and platform limits.
 
 ## Development
-
-The development build (0.9.5) supports Paseo 0.19.x and has been tested on 0.19.1.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the source layout, local checks, and package build. The code is [MIT-licensed](LICENSE). Bundled dependencies and design references are listed in the [third-party notices](docs/third-party-notices.md).
