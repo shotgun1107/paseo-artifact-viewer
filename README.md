@@ -49,4 +49,6 @@ The daemon stores artifacts locally in SQLite. New agents receive a publishing g
 
 ## Development
 
+The development build (0.9.6) supports Paseo through 0.21.x.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the source layout, local checks, and package build. The code is [MIT-licensed](LICENSE). Bundled dependencies and design references are listed in the [third-party notices](docs/third-party-notices.md).
