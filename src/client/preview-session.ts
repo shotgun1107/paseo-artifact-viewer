@@ -2,18 +2,10 @@ import type { ArtifactKind } from "../shared/artifacts";
 import { buildReactSetup, htmlDocument, loadReactRuntime, readHtmlMessage, type ContentRevision, type ReactRuntime, type RuntimeLoader } from "./sandbox";
 import { ui } from "./ui-locale";
 
-/** https:// anywhere in the source, or a protocol-relative src/href. Decides whether the external-resource notice is shown. */
-export const referencesExternalResources = (code: string) => /https:\/\/|(?:src|href)\s*=\s*["']\/\//i.test(code);
-export interface PreviewOptions {
-  /** HTML only: let the frame load external https resources. Fixed for the life of the session. */ allowExternal?: boolean;
-  /** HTML only: the policy refused an external https resource that consent could allow (for example a URL built at run time). */ onExternalBlocked?: (sequence: number) => void;
-}
-
 export type PreviewStatus = { state: "loading" | "ready" | "error"; message?: string; sequence?: number; source?: string };
 
 /** One explicit run owns one frame/bridge; body updates do not replace the host. */
-export function createPreviewSession(frame: HTMLIFrameElement, kind: ArtifactKind, initial: string, report: (status: PreviewStatus) => void, loader: RuntimeLoader = loadReactRuntime, options: PreviewOptions = {}) {
-  const allowExternal = kind === "html" && options.allowExternal === true;
+export function createPreviewSession(frame: HTMLIFrameElement, kind: ArtifactKind, initial: string, report: (status: PreviewStatus) => void, loader: RuntimeLoader = loadReactRuntime) {
   const host = frame.ownerDocument.defaultView!;
   const token = host.crypto.randomUUID(), parentOrigin = host.location.origin;
   let disposed = false, code = initial, runtime: ReactRuntime | undefined, unlisten: (() => void) | undefined;
@@ -54,7 +46,6 @@ export function createPreviewSession(frame: HTMLIFrameElement, kind: ArtifactKin
         return;
       }
       if (data.sequence !== sequence || data.sequence !== posted) return;
-      if (data.kind === "blocked") { if (!allowExternal) options.onExternalBlocked?.(data.sequence); return; }
       if (data.kind === "ContentApplied") applied = data.sequence;
       else if (data.kind === "ready" && applied === data.sequence) status({ state: "ready" });
       else if (data.kind === "error") status({ state: "error", message: data.message });
@@ -78,8 +69,7 @@ export function createPreviewSession(frame: HTMLIFrameElement, kind: ArtifactKin
     runtime.updateSandbox(setup);
   };
   function update(next: string) {
-    // A session that allowed external resources belongs to exactly the source it was created for.
-    if (disposed || next === code || allowExternal) return;
+    if (disposed || next === code) return;
     code = next;
     sequence++;
     loading();
@@ -91,7 +81,7 @@ export function createPreviewSession(frame: HTMLIFrameElement, kind: ArtifactKin
   host.addEventListener("message", message);
   loading();
   if (kind === "html") {
-    try { frame.srcdoc = htmlDocument("", token, parentOrigin, allowExternal); }
+    try { frame.srcdoc = htmlDocument("", token, parentOrigin); }
     catch (error) { fail(error); }
   } else {
     try {

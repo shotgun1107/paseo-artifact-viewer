@@ -1,4 +1,4 @@
-import { blockedResourceScript, hashLinkScript, htmlPolicy, offlineMarkupScript } from "../shared/html-policy";
+import { hashLinkScript, htmlPolicy } from "../shared/html-policy";
 import { ui, uiLocale } from "./ui-locale";
 import { MAX_SOURCE_LENGTH } from "../shared/artifacts";
 import type { SandboxSetup } from "@codesandbox/sandpack-client";
@@ -56,35 +56,31 @@ const HTML_BOOTSTRAP = String.raw`(function artifactBootstrap(config) {
   const channel = "paseo-artifact";
   let child = null, sequence = 0;
   const send = (kind, message = "") => parent.postMessage({ channel, token: config.token, sequence, kind, message: String(message).slice(0, 4000) }, config.parentOrigin === "null" ? "*" : config.parentOrigin);
-  function contentBridge(revision, watchBlocked) {
+  function contentBridge(revision) {
     const send = (kind, message = "") => parent.postMessage({channel:"paseo-artifact-content", token:revision.token, sequence:revision.sequence, kind, message:String(message).slice(0,4000)}, "*");
     addEventListener("error", event => {
       const resource = event.target && (event.target.currentSrc || event.target.src || event.target.href);
-      if (!revision.allowExternal && typeof resource === "string" && /^https?:/i.test(resource)) return;
       send("error", event.message || (resource ? revision.resourceError + resource : revision.runtimeError));
     }, true);
     addEventListener("unhandledrejection", event => send("error", event.reason?.message || event.reason));
-    if (!revision.allowExternal) watchBlocked(() => send("blocked"));
     const applied = () => { send("ContentApplied"); requestAnimationFrame(() => send("ready")); };
     if (document.readyState === "loading") addEventListener("DOMContentLoaded", applied, {once:true}); else applied();
   }
   addEventListener("message", event => {
     const data = event.data;
-    if (child && event.source === child.contentWindow && event.origin === "null" && data && data.channel === "paseo-artifact-content" && data.token === config.token && data.sequence === sequence && ["ContentApplied","ready","error","blocked"].includes(data.kind) && typeof data.message === "string") {
+    if (child && event.source === child.contentWindow && event.origin === "null" && data && data.channel === "paseo-artifact-content" && data.token === config.token && data.sequence === sequence && ["ContentApplied","ready","error"].includes(data.kind) && typeof data.message === "string") {
       send(data.kind, data.message);
       return;
     }
     if (event.source !== parent || event.origin !== config.parentOrigin || !data || data.channel !== channel || data.token !== config.token || data.kind !== "SetContent" || !Number.isSafeInteger(data.sequence) || data.sequence <= sequence || typeof data.content !== "string" || data.content.length > 512_000) return;
     sequence = data.sequence;
     try {
-      const offlineMarkup = ${offlineMarkupScript};
-      const source = config.allowExternal ? data.content : offlineMarkup(data.content);
-      const parsed = new DOMParser().parseFromString(source, "text/html");
+      const parsed = new DOMParser().parseFromString(data.content, "text/html");
       const policy = parsed.createElement("meta");
       policy.httpEquiv = "Content-Security-Policy";
       policy.content = config.contentPolicy;
       const script = parsed.createElement("script");
-      script.textContent = "(" + contentBridge.toString() + ")(" + JSON.stringify({token:config.token,sequence,allowExternal:config.allowExternal,resourceError:config.resourceError,runtimeError:config.runtimeError}).replace(/</g, "\\u003c") + ", " + ${blockedResourceScript} + ");";
+      script.textContent = "(" + contentBridge.toString() + ")(" + JSON.stringify({token:config.token,sequence,resourceError:config.resourceError,runtimeError:config.runtimeError}).replace(/</g, "\\u003c") + ");";
       const links = parsed.createElement("script");
       links.textContent = "(" + ${hashLinkScript} + ")();";
       parsed.head.prepend(policy, script, links);
@@ -104,21 +100,21 @@ const HTML_BOOTSTRAP = String.raw`(function artifactBootstrap(config) {
   });
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => send("ReadyForContent"), {once:true}); else send("ReadyForContent");
 })`;
-export function htmlDocument(code: string, token: string, parentOrigin = "null", allowExternal = false): string {
+export function htmlDocument(code: string, token: string, parentOrigin = "null"): string {
   if (code.length > MAX_SOURCE_LENGTH) throw new Error(ui("Preview code exceeds 512 KB.", "미리보기 코드가 512KB를 넘습니다."));
-  const config = JSON.stringify({ token, sequence: 0, parentOrigin, allowExternal, contentPolicy: htmlPolicy(allowExternal),
+  const config = JSON.stringify({ token, sequence: 0, parentOrigin, contentPolicy: htmlPolicy(),
     title: ui("Artifact document", "아티팩트 문서"), resourceError: ui("Could not load resource: ", "리소스를 불러오지 못했습니다: "), runtimeError: ui("HTML runtime error", "HTML 실행 오류") }).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="${uiLocale()}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${htmlPolicy(allowExternal, true)}"><style>html,body{width:100%;height:100%;margin:0;overflow:hidden}</style><script>${HTML_BOOTSTRAP}(${config});</script></head><body></body></html>`;
+  return `<!doctype html><html lang="${uiLocale()}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${htmlPolicy(true)}"><style>html,body{width:100%;height:100%;margin:0;overflow:hidden}</style><script>${HTML_BOOTSTRAP}(${config});</script></head><body></body></html>`;
 }
 
-type HtmlMessageKind = "ReadyForContent" | "ContentApplied" | "ready" | "error" | "blocked";
+type HtmlMessageKind = "ReadyForContent" | "ContentApplied" | "ready" | "error";
 
 export function readHtmlMessage(event: MessageEvent, frame: HTMLIFrameElement, token: string): { kind: HtmlMessageKind; sequence: number; message: string } | null {
   if (!frame.contentWindow || event.source !== frame.contentWindow || event.origin !== "null") return null;
   const data = event.data;
   if (!data || data.channel !== "paseo-artifact" || data.token !== token ||
       !Number.isSafeInteger(data.sequence) || data.sequence < 0 || typeof data.message !== "string") return null;
-  if (!["ReadyForContent", "ContentApplied", "ready", "error", "blocked"].includes(data.kind)) return null;
+  if (!["ReadyForContent", "ContentApplied", "ready", "error"].includes(data.kind)) return null;
   return { kind: data.kind, sequence: data.sequence, message: data.message.slice(0, 4000) };
 }
 

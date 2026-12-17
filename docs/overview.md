@@ -16,7 +16,7 @@ Use Paseo desktop or web with a compatible daemon. This version targets Paseo 0.
 
 The daemon saves source, version history and card delivery records in local SQLite. The library covers all conversations on that daemon. You can search, pin, rename, duplicate, export or restore an earlier version. Deleting an artifact hides it. Its body remains in the database. Removing the plugin also leaves the database under `$PASEO_HOME/plugin-data/paseo-artifact-viewer/`.
 
-Model-generated HTML and React run in isolated frames. HTML and SVG start with external resources blocked. Documents that reference an external HTTPS address initially show a static preview of their text and basic shapes. If you allow external resources, the document can load scripts, styles, images and fonts from the HTTPS addresses it references. Those servers receive the resource requests. Opening HTML in a separate browser tab also starts offline.
+HTML, SVG, and React previews run in isolated frames. In both the side panel and a separate browser tab, HTML and SVG previews automatically request scripts, styles, images, and fonts from the HTTPS servers referenced by the artifact. Those servers receive the requests as soon as the preview loads.
 
 Starting the in-app React preview requires consent and sends the component source to the CodeSandbox bundler. Opening React in a separate browser tab uses a time-limited local URL. With consent, the browser fetches supported libraries from esm.sh and runs the component there. Export writes the chosen version to a file.
 

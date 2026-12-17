@@ -38,21 +38,20 @@ export async function testExternalResources(page: Page, server: Server) {
   const preview = page.frameLocator('iframe[title="아티팩트 실행 화면"]').frameLocator('iframe[title="아티팩트 문서"]');
   await page.getByRole("button", { name: "테스트 결과 아티팩트 열기", exact: true }).first().click();
   await preview.locator("#counter").waitFor();
+  // Static external resources load at once, with no notice or toggle.
   await page.evaluate(source => (window as any).fixture.append("html", source), content("first"));
-  await preview.locator("#sample").waitFor();
-  assertRequests([]);
-  await page.getByTestId("artifact-external-allow").click();
   await preview.locator('body[data-loaded="true"]').waitFor();
+  await preview.getByText("first").waitFor();
   assertRequests(paths("first"));
+  assert.equal(await page.getByTestId("artifact-external-notice").count(), 0, "no external-resource notice");
+  assert.equal(await page.getByRole("button", { name: /외부 리소스 허용|외부 리소스 차단|Allow external resources|Block external resources/ }).count(), 0, "no consent toggle");
   requested.length = 0;
-  // A new version with the very same bytes still needs its own consent.
-  await page.evaluate(source => (window as any).fixture.append("html", source), content("first"));
-  await page.getByTestId("artifact-external-allow").waitFor();
-  assertRequests([]);
+  // A new version loads its own resources the same way.
   await page.evaluate(source => (window as any).fixture.append("html", source), content("second"));
   await preview.getByText("second").waitFor();
-  await page.getByTestId("artifact-external-allow").waitFor();
-  assertRequests([]);
+  await preview.locator('body[data-loaded="true"]').waitFor();
+  assertRequests(paths("second"));
+  requested.length = 0;
 
   const sessionId = "release-network";
   const artifact = (await server.rpc("artifact.list", { sessionId })).items[0];
@@ -62,14 +61,14 @@ export async function testExternalResources(page: Page, server: Server) {
     await web.goto(url);
     const doc = web.frameLocator("iframe");
     await doc.getByText("second").waitFor();
-    assertRequests([]);
-    await web.getByRole("button", { name: /Allow external resources|외부 리소스 허용/ }).click();
     await doc.locator('body[data-loaded="true"]').waitFor();
     assertRequests(paths("second"));
+    assert.equal(await web.getByRole("button").count(), 0, "web: no consent toggle");
     requested.length = 0;
+    // A reload loads them again, still without a prompt.
     await web.reload();
     await doc.getByText("second").waitFor();
-    assert.equal(await doc.locator('body[data-loaded="true"]').count(), 0);
-    assertRequests([]);
+    await doc.locator('body[data-loaded="true"]').waitFor();
+    assertRequests(paths("second"));
   } finally { await web.close(); }
 }

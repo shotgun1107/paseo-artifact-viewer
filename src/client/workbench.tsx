@@ -69,8 +69,6 @@ export function Workbench({ record, onEdit, onSave, onFix, saving = false, confl
   const [fullscreen, setFullscreen] = useState<"native" | "local" | null>(null);
   const [runtimeError, setRuntimeError] = useState<{ version: ArtifactVersion; error: string } | null>(null);
   const [runtimeState, setRuntimeState] = useState<"loading" | "ready" | "error">("loading");
-  // Consent is bound to one exact preview identity: record, version source, stored version and body.
-  const [external, setExternal] = useState<{ key: string; code: string } | null>(null);
   const [feedback, setFeedback] = useTransientMessage(), [sending, setSending] = useState(false);
   const root = useRef<HTMLElement>(null);
   const lastComplete = useRef<ArtifactVersion | null>(null), previousIdentity = useRef(record.id);
@@ -78,7 +76,7 @@ export function Workbench({ record, onEdit, onSave, onFix, saving = false, confl
   useEffect(() => {
     if (previousIdentity.current === record.id) return;
     previousIdentity.current = record.id; lastComplete.current = null;
-    setPinned("latest"); setEditing(null); setExecution({ html: autoPreview, react: false }); setRuntimeError(null); setPopup(null); setDialog(null); setRenaming(false); setView("preview"); setExternal(null);
+    setPinned("latest"); setEditing(null); setExecution({ html: autoPreview, react: false }); setRuntimeError(null); setPopup(null); setDialog(null); setRenaming(false); setView("preview");
   }, [record.id, autoPreview]);
 
   // Fullscreen: the standard API when the host allows it, otherwise fill the window in place.
@@ -116,11 +114,6 @@ export function Workbench({ record, onEdit, onSave, onFix, saving = false, confl
   const running = !!current && execution[current.kind];
   const currentError = runtimeError && previewVersion && runtimeError.version.id === previewVersion.id && runtimeError.version.code === previewVersion.code ? runtimeError : null;
   const title = record.title || current?.title || ui("Artifact", "아티팩트");
-  // External https resources are allowed for exactly one source text; any other source (edit, version, restart of the record) is blocked again.
-  const externalKey = previewVersion ? JSON.stringify([record.id, previewVersion.source, previewVersion.artifactVersion ?? null, previewVersion.kind]) : null;
-  // Compared during render (before any effect), so a different identity or body is never "allowed"; the effect only clears the stale grant.
-  const externalAllowed = !!external && !!previewVersion && external.key === externalKey && external.code === previewVersion.code;
-  useEffect(() => { if (external && !externalAllowed) setExternal(null); }, [external, externalAllowed]);
   // Report what is really on screen: a complete, selected version in a laid-out workbench.
   const shown = useRef(onShown); shown.current = onShown;
   useEffect(() => {
@@ -217,7 +210,7 @@ export function Workbench({ record, onEdit, onSave, onFix, saving = false, confl
       {(editing || conflict) && <div className={`av-notice ${conflict ? "av-conflict" : ""}`} role="status">{conflict && <ArtifactIcon name="warning" size={14} />}<span className="av-notice-text">{conflict ? ui("There is an external change. Your edits were kept.", "외부 변경이 있습니다. 편집 내용은 보존했어요.") : onSave ? ui("Unsaved changes", "저장하지 않은 변경") : ui("Edits are kept in this panel.", "편집 내용은 이 패널에 보관됩니다.")}</span>{editing && <Action onClick={cancelEdit}>{ui("Cancel edit", "편집 취소")}</Action>}{onSave && <Action primary disabled={saving || conflict || !editing} onClick={() => void act(save, ui("Saved.", "저장했습니다."))}>{saving ? ui("Saving…", "저장 중…") : saveLabel ?? ui("Save file", "파일 저장")}</Action>}</div>}
       <div className="av-body">
         <div id={`${ids}-preview-panel`} role={tabbed ? "tabpanel" : undefined} aria-labelledby={tabbed ? `${ids}-preview-tab` : undefined} className="av-preview" style={{ display: view === "preview" ? "flex" : "none", flexDirection: "column" }}>
-          {!previewVersion ? <div className="av-consent"><div className="av-consent-card"><h3>{ui("Creating the artifact", "아티팩트를 만들고 있어요")}</h3><p>{ui("The result appears here once the code is complete.", "코드가 완성되면 결과물이 여기에 나타납니다.")}</p></div></div> : !running ? <div className="av-consent"><div className="av-consent-card"><h3>{current.kind === "react" ? ui("React preview", "React 미리보기") : ui("The preview is paused", "미리보기가 일시 정지됐어요")}</h3><p>{current.kind === "react" ? ui("Starting the preview sends the code to the external CodeSandbox bundler. An internet connection is needed to load packages.", "미리보기를 시작하면 코드가 외부 CodeSandbox 번들러로 전송됩니다. 패키지를 불러오려면 인터넷이 필요합니다.") : ui("Check the result again in the isolated frame.", "분리된 실행 화면에서 결과물을 다시 확인하세요.")}</p><Action primary icon="play" onClick={() => { setExecution(value => ({ ...value, [current.kind]: true })); setRuntimeError(null); }}>{ui("Start preview", "미리보기 시작")}</Action></div></div> : <Preview kind={previewVersion.kind} code={previewVersion.code} running restart={restart} externalAllowed={externalAllowed} onExternalChange={allow => setExternal(allow && externalKey ? { key: externalKey, code: previewVersion.code } : null)} onError={() => { /* onStatus carries the exact runtime body. */ }} onStatus={status => { if (status.source !== previewVersion.code) return; setRuntimeState(status.state); setRuntimeError(status.state === "error" ? { version: previewVersion, error: status.message ?? ui("Runtime error", "실행 오류") } : null); }} />}
+          {!previewVersion ? <div className="av-consent"><div className="av-consent-card"><h3>{ui("Creating the artifact", "아티팩트를 만들고 있어요")}</h3><p>{ui("The result appears here once the code is complete.", "코드가 완성되면 결과물이 여기에 나타납니다.")}</p></div></div> : !running ? <div className="av-consent"><div className="av-consent-card"><h3>{current.kind === "react" ? ui("React preview", "React 미리보기") : ui("The preview is paused", "미리보기가 일시 정지됐어요")}</h3><p>{current.kind === "react" ? ui("Starting the preview sends the code to the external CodeSandbox bundler. An internet connection is needed to load packages.", "미리보기를 시작하면 코드가 외부 CodeSandbox 번들러로 전송됩니다. 패키지를 불러오려면 인터넷이 필요합니다.") : ui("Check the result again in the isolated frame.", "분리된 실행 화면에서 결과물을 다시 확인하세요.")}</p><Action primary icon="play" onClick={() => { setExecution(value => ({ ...value, [current.kind]: true })); setRuntimeError(null); }}>{ui("Start preview", "미리보기 시작")}</Action></div></div> : <Preview kind={previewVersion.kind} code={previewVersion.code} running restart={restart} onError={() => { /* onStatus carries the exact runtime body. */ }} onStatus={status => { if (status.source !== previewVersion.code) return; setRuntimeState(status.state); setRuntimeError(status.state === "error" ? { version: previewVersion, error: status.message ?? ui("Runtime error", "실행 오류") } : null); }} />}
         </div>
         {chrome && view === "source" && <div id={`${ids}-source-panel`} className="av-source" role="tabpanel" aria-labelledby={`${ids}-source-tab`}>{chrome.source(api)}</div>}
         {!chrome && showSource && view === "source" && <div id={`${ids}-source-panel`} className="av-source" role="tabpanel" aria-labelledby={`${ids}-source-tab`}><CodeEditor value={code} kind={current.kind} theme={theme} onChange={value => { setEditing(old => ({ base: old?.base ?? current, code: value })); onEdit?.(value); }} /></div>}

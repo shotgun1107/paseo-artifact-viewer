@@ -45,7 +45,7 @@ For a folder install, extract the [release archive](https://github.com/shotgun11
 
 ## Data and previews
 
-The daemon stores artifacts locally in SQLite. New agents receive a publishing guide in their stored instructions. HTML and SVG previews start with external resources blocked. In-app React previews send source to CodeSandbox after consent. See the [user guide](docs/overview.md) for storage, external requests, and platform limits.
+The daemon stores artifacts locally in SQLite. New agents receive a publishing guide in their stored instructions. In 0.9.7, HTML and SVG previews automatically load HTTPS scripts, styles, images, and fonts. In-app React previews send source to CodeSandbox after consent. See the [user guide](docs/overview.md) for storage, external requests, and platform limits.
 
 ## Development
 

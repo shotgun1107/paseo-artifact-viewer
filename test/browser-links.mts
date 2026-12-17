@@ -66,17 +66,13 @@ export async function testHashLinks(page: Page, server: Server) {
   await new Promise(done => setTimeout(done, 300));
   assert.equal(await panelChild.locator("#still").count(), 1, "panel: version round trip keeps links working");
 
-  // Offline static mode (the document mentions an external URL) keeps in-document anchors usable.
+  // A document that mentions an external URL runs in full at once: no consent notice, scripts run, anchors stay inside.
   await page.evaluate(source => (window as any).fixture.append("html", source), hashDocument('<p><a id="ext" href="https://example.invalid/x">external</a></p>'));
-  await panelChild.locator("#still").waitFor();
-  await page.getByTestId("artifact-external-allow").waitFor();
   await panelChild.locator("#ext").waitFor();
-  await panelChild.locator("#prog-hash").waitFor({ state: "detached" });
-  await panelChild.locator("#jump").click();
-  await new Promise(done => setTimeout(done, 300));
-  assert.equal(await panelChild.locator("#still").count(), 1, "panel static mode: in-document link keeps the document");
-  assert.equal((await scrollOf(panelChild)).hash, "#section", "panel static mode: fragment applied");
-  assert.equal(await page.getByTestId("artifact-external-allow").count(), 1, "static mode still asks for consent");
+  await panelChild.locator("#prog-hash").waitFor();
+  assert.equal(await page.getByTestId("artifact-external-notice").count(), 0, "panel: no external-resource notice");
+  assert.equal(await page.getByRole("button", { name: /외부 리소스 허용|외부 리소스 차단|Allow external resources|Block external resources/ }).count(), 0, "panel: no consent toggle");
+  await exercise(panelChild, "panel external", panelFrames);
 
   const sessionId = "hash-links";
   const artifact = (await server.rpc("artifact.list", { sessionId })).items[0];
@@ -88,19 +84,11 @@ export async function testHashLinks(page: Page, server: Server) {
     await web.goto(url);
     const child = web.frameLocator("iframe");
     const webFrames = () => web.frames().map(frame => frame.url().replace(/:\d+/, ":<port>").replace(/#.*$/, ""));
-    await child.locator("#still").waitFor();
-    // The latest version is the static-mode document; link works before consent.
-    await child.locator("#jump").click();
-    await new Promise(done => setTimeout(done, 300));
-    assert.equal(await child.locator("#still").count(), 1, "web static mode: link keeps the document");
-    await web.getByRole("button", { name: /Allow external resources|외부 리소스 허용/ }).click();
     await child.locator("#ext").waitFor();
-    await exercise(child, "web allowed", webFrames);
-    await web.getByRole("button", { name: /Block external resources|외부 리소스 차단/ }).click();
-    await child.locator("#still").waitFor();
-    await child.locator("#jump").click();
-    await new Promise(done => setTimeout(done, 300));
-    assert.equal(await child.locator("#still").count(), 1, "web blocked again: link keeps the document");
+    await child.locator("#prog-hash").waitFor();
+    assert.equal(await web.getByRole("button").count(), 0, "web: no consent toggle");
+    assert.equal(await web.getByRole("region").count(), 0, "web: no consent notice");
+    await exercise(child, "web external", webFrames);
     assert.deepEqual(errors, []);
   } finally { await web.close(); }
 
@@ -124,42 +112,50 @@ export async function testDynamicExternalConsent(page: Page, server: Server) {
   await page.context().route(domain + "/**", async (route: Route) => {
     const path = new URL(route.request().url()).pathname;
     requested.push(path);
-    await route.fulfill(path.endsWith(".css") ? { contentType: "text/css", body: "p{color:green}" } : { contentType: "text/javascript", body: "document.body.dataset.loaded='true'" });
+    await route.fulfill(path.endsWith(".css") ? { contentType: "text/css", body: "p{color:rgb(0, 128, 0)}" } : path.endsWith(".json") ? { contentType: "application/json", body: "{}" } : { contentType: "text/javascript", body: "document.body.dataset.loaded=document.title" });
   });
-  // The URL is assembled at run time, so the static reference check cannot see it.
-  const content = (name: string) => '<!doctype html><title>Dynamic</title><p id="sample">' + name + '</p><script>var h=["https:","","dynamic-resources.invalid"].join("/");'
+  // The URL is assembled at run time, so only the document policy decides whether it loads.
+  const content = (name: string) => '<!doctype html><title>' + name + '</title><p id="sample">' + name + '</p><script>var h=["https:","","dynamic-resources.invalid"].join("/");'
     + 'var l=document.createElement("link");l.rel="stylesheet";l.href=h+"/' + name + '.css";document.head.append(l);'
     + 'var s=document.createElement("script");s.src=h+"/' + name + '.js";document.head.append(s)</script>';
+  const paths = (name: string) => ["/" + name + ".css", "/" + name + ".js"];
+  const loaded = async (name: string) => {
+    await preview.locator(`body[data-loaded="${name}"]`).waitFor();
+    assert.equal(await preview.locator("#sample").evaluate(el => getComputedStyle(el).color), "rgb(0, 128, 0)", name + ": external stylesheet applied");
+    assert.deepEqual([...new Set(requested)].sort(), paths(name).sort(), name + ": dynamic resources loaded");
+    assert.equal(await page.getByTestId("artifact-external-notice").count(), 0, name + ": no external-resource notice");
+    requested.length = 0;
+  };
   const preview = page.frameLocator('iframe[title="아티팩트 실행 화면"]').frameLocator('iframe[title="아티팩트 문서"]');
   await page.getByRole("button", { name: "테스트 결과 아티팩트 열기", exact: true }).first().click();
   await preview.locator("#counter").waitFor();
   assert.equal(await page.getByTestId("artifact-external-notice").count(), 0, "plain documents show no notice");
+
+  // A new version loads its dynamic resources without any prompt.
   await page.evaluate(source => (window as any).fixture.append("html", source), content("dyn"));
-  await preview.locator("#sample").waitFor();
-  const notice = page.getByTestId("artifact-external-notice");
-  await notice.waitFor();
-  assert.equal(await notice.getAttribute("data-external"), "blocked");
-  assert.deepEqual(requested, [], "nothing is requested before consent");
-  await page.getByTestId("artifact-external-allow").click();
-  await preview.locator('body[data-loaded="true"]').waitFor();
-  assert.deepEqual([...new Set(requested)].sort(), ["/dyn.css", "/dyn.js"]);
-  assert.equal(await notice.getAttribute("data-external"), "allowed");
-  // Blocking again returns to the blocked state, and the notice returns once the document is reloaded blocked.
-  requested.length = 0;
-  await page.getByTestId("artifact-external-block").click();
-  await preview.locator("#sample").waitFor();
-  await page.getByTestId("artifact-external-allow").waitFor();
-  assert.deepEqual(requested, []);
-  // A new version needs its own consent and shows no stale notice for a clean document.
-  await page.evaluate(source => (window as any).fixture.append("html", source), '<div id="clean">clean</div>');
-  await preview.locator("#clean").waitFor();
-  await new Promise(done => setTimeout(done, 400));
-  assert.equal(await page.getByTestId("artifact-external-notice").count(), 0, "a clean new version clears the notice");
-  // Blocked connections (fetch) cannot be fixed by consent: no prompt for them.
-  await page.evaluate(source => (window as any).fixture.append("html", source), '<div id="net">net</div><script>fetch(["https:","","dynamic-resources.invalid"].join("/")+"/x.json").catch(()=>{})</script>');
-  await preview.locator("#net").waitFor();
-  await new Promise(done => setTimeout(done, 400));
-  assert.equal(await page.getByTestId("artifact-external-notice").count(), 0, "connect-src violations do not offer consent");
-  assert.deepEqual(requested, []);
+  await loaded("dyn");
+  // A further version replaces the document and loads its own resources.
+  await page.evaluate(source => (window as any).fixture.append("html", source), content("next"));
+  await loaded("next");
+
+  // Network connections stay blocked: fetch never reaches the network and offers no prompt.
+  await page.evaluate(source => (window as any).fixture.append("html", source), '<div id="net">net</div><script>fetch(["https:","","dynamic-resources.invalid"].join("/")+"/x.json").catch(()=>{document.body.dataset.fetch="blocked"})</script>');
+  await preview.locator('body[data-fetch="blocked"]').waitFor();
+  assert.equal(await page.getByTestId("artifact-external-notice").count(), 0, "connect-src violations offer no prompt");
+  assert.deepEqual(requested, [], "fetch stays blocked by connect-src");
+
+  // The file panel exposes the editor. Conversation cards only expose the preview.
+  await page.goto(new URL("?file&locale=ko", page.url()).href);
+  await page.getByRole("tab", { name: "코드", exact: true }).click();
+  const editor = page.getByLabel("아티팩트 코드", { exact: true });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(content("edited"));
+  await page.waitForFunction(() => (window as any).fixture.state.modified === true);
+  await page.getByRole("tab", { name: "미리보기", exact: true }).click();
+  await loaded("edited");
+  await page.getByRole("button", { name: "편집 취소" }).click();
+  await page.waitForFunction(() => (window as any).fixture.state.modified === false);
+  await preview.locator("#sample").waitFor({ state: "detached" });
   void server;
 }
