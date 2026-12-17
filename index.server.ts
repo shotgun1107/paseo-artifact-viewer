@@ -4232,8 +4232,8 @@ var ArtifactService = class {
 import { defineAgentTool } from "@getpaseo/plugin/server";
 
 // src/shared/html-policy.ts
-function htmlPolicy(allowExternal, hostFrame = false) {
-  const https = allowExternal ? " https:" : "";
+function htmlPolicy(hostFrame = false) {
+  const https = " https:";
   return [
     "default-src 'none'",
     "script-src 'unsafe-inline'" + https,
@@ -4248,39 +4248,6 @@ function htmlPolicy(allowExternal, hostFrame = false) {
     "object-src 'none'"
   ].join("; ");
 }
-var offlineMarkupScript = String.raw`(function offlineMarkup(source) {
-  if (!/https:\/\/|(?:src|href)\s*=\s*["']\/\//i.test(source)) return source;
-  const template = document.createElement("template");
-  template.innerHTML = source;
-  const passiveHtml = new Set("a address article aside b blockquote br caption cite code dd del details div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hr i kbd li main mark nav ol p pre s samp section small span strong sub summary sup table tbody td tfoot th thead time tr u ul var".split(" "));
-  const passiveSvg = new Set("svg g a path circle ellipse rect line polygon polyline text tspan title desc".split(" "));
-  const svgAttrs = new Set("viewBox preserveAspectRatio width height x y dx dy cx cy rx ry r x1 y1 x2 y2 d points transform opacity stroke-width text-anchor font-size".split(" "));
-  const htmlAttrs = new Set("id class lang dir role aria-label colspan rowspan open".split(" "));
-  const output = document.createElement("template");
-  const doc = output.content.ownerDocument;
-  function copy(node, parent) {
-    if (node.nodeType === 3) { parent.appendChild(doc.createTextNode(node.data)); return; }
-    if (node.nodeType !== 1) return;
-    const tag = node.localName;
-    if (["script","style","link","meta","iframe","object","embed","template","noscript","base","title"].includes(tag)) return;
-    const svg = node.namespaceURI === "http://www.w3.org/2000/svg";
-    const keep = svg ? passiveSvg.has(tag) : passiveHtml.has(tag);
-    let target = parent;
-    if (keep) {
-      target = svg ? doc.createElementNS(node.namespaceURI, tag) : doc.createElement(tag);
-      for (const {name,value} of node.attributes) {
-        if (htmlAttrs.has(name) || (tag === "a" && (name === "href" || (svg && name === "xlink:href")) && value[0] === "#") || (svg && (svgAttrs.has(name) ||
-            ((name === "fill" || name === "stroke") && /^(?:#[0-9a-f]{3,8}|[a-z]+)$/i.test(value))))) target.setAttribute(name, value);
-      }
-      parent.appendChild(target);
-    } else if (tag === "img" && node.alt) {
-      parent.appendChild(doc.createTextNode(node.alt));
-    }
-    for (const child of node.childNodes) copy(child, target);
-  }
-  for (const node of template.content.childNodes) copy(node, output.content);
-  return output.innerHTML;
-})`;
 var hashLinkScript = String.raw`(function artifactHashLinks() {
   const decode = text => { try { return decodeURIComponent(text); } catch (_) { return text; } };
   function jump(hash) {
@@ -4300,22 +4267,12 @@ var hashLinkScript = String.raw`(function artifactHashLinks() {
     jump(href);
   });
 })`;
-var blockedResourceScript = String.raw`(function artifactBlockedResources(report) {
-  const directives = /^(?:script-src|style-src|img-src|font-src)(?:-elem|-attr)?$/;
-  addEventListener("securitypolicyviolation", event => {
-    if (directives.test(event.effectiveDirective || "") && /^https:/i.test(event.blockedURI || "")) report();
-  });
-})`;
 
 // src/server/web-document.ts
 var TEXT = {
   en: {
     title: "Artifact document",
-    region: "External resource consent",
-    htmlOff: "Offline preview. External scripts, styles, images and fonts are blocked. Documents that reference external URLs first show static content.",
-    htmlOn: "External HTTPS resources are allowed in this view.",
-    htmlAllow: "Allow external resources",
-    htmlBlock: "Block external resources",
+    region: "React preview consent",
     reactOff: "This React preview loads libraries from esm.sh. Nothing is loaded until you allow it.",
     reactOn: "Libraries are loaded from esm.sh in this view.",
     reactAllow: "Allow esm.sh and run",
@@ -4324,11 +4281,7 @@ var TEXT = {
   },
   ko: {
     title: "\uC544\uD2F0\uD329\uD2B8 \uBB38\uC11C",
-    region: "\uC678\uBD80 \uB9AC\uC18C\uC2A4 \uB3D9\uC758",
-    htmlOff: "\uC624\uD504\uB77C\uC778 \uBBF8\uB9AC\uBCF4\uAE30\uC785\uB2C8\uB2E4. \uC678\uBD80 \uC2A4\uD06C\uB9BD\uD2B8, \uC2A4\uD0C0\uC77C, \uC774\uBBF8\uC9C0, \uAE00\uAF34\uC740 \uCC28\uB2E8\uB429\uB2C8\uB2E4. \uC678\uBD80 URL\uC744 \uCC38\uC870\uD558\uB294 \uBB38\uC11C\uB294 \uCC98\uC74C\uC5D0 \uC815\uC801 \uB0B4\uC6A9\uB9CC \uD45C\uC2DC\uB429\uB2C8\uB2E4.",
-    htmlOn: "\uC774 \uD654\uBA74\uC5D0\uC11C \uC678\uBD80 HTTPS \uB9AC\uC18C\uC2A4\uB97C \uD5C8\uC6A9\uD588\uC2B5\uB2C8\uB2E4.",
-    htmlAllow: "\uC678\uBD80 \uB9AC\uC18C\uC2A4 \uD5C8\uC6A9",
-    htmlBlock: "\uC678\uBD80 \uB9AC\uC18C\uC2A4 \uCC28\uB2E8",
+    region: "React \uBBF8\uB9AC\uBCF4\uAE30 \uB3D9\uC758",
     reactOff: "\uC774 React \uBBF8\uB9AC\uBCF4\uAE30\uB294 esm.sh\uC5D0\uC11C \uB77C\uC774\uBE0C\uB7EC\uB9AC\uB97C \uBD88\uB7EC\uC635\uB2C8\uB2E4. \uD5C8\uC6A9\uD558\uAE30 \uC804\uC5D0\uB294 \uC544\uBB34\uAC83\uB3C4 \uBD88\uB7EC\uC624\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
     reactOn: "\uC774 \uD654\uBA74\uC5D0\uC11C esm.sh \uB77C\uC774\uBE0C\uB7EC\uB9AC\uB97C \uBD88\uB7EC\uC654\uC2B5\uB2C8\uB2E4.",
     reactAllow: "esm.sh \uD5C8\uC6A9 \uD6C4 \uC2E4\uD589",
@@ -4351,30 +4304,30 @@ body{display:flex;flex-direction:column;font:13px/1.4 system-ui,sans-serif;color
 iframe{display:block;width:100%;height:100%;border:0;background:#fff}
 .idle{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#555}
 [hidden]{display:none!important}`;
-var SCRIPT = `(()=>{const offlineMarkup = ${offlineMarkupScript};
+var SCRIPT = `(()=>{
 const c=window.__av,f=document.getElementById("f"),b=document.getElementById("b"),m=document.getElementById("m"),i=document.getElementById("i");
+const doc=()=>c.pre+'<meta http-equiv="Content-Security-Policy" content="'+c.policy+'"><script>'+c.links+'<'+'/script>'+c.post;
+if(!c.react){f.srcdoc=doc();return}
 let on=false;
-const doc=allow=>{const p=allow?c.on:c.off;return c.pre+'<meta http-equiv="Content-Security-Policy" content="'+p+'"><script>'+c.links+'<'+'/script>'+(allow||c.react?c.post:offlineMarkup(c.post))};
 const render=()=>{m.textContent=on?c.t.on:c.t.off;b.textContent=on?c.t.block:c.t.allow;
- if(c.react&&!on){f.removeAttribute("srcdoc");f.hidden=true;i.hidden=false;return}
- i.hidden=true;f.hidden=false;f.srcdoc=doc(on)};
+ if(!on){f.removeAttribute("srcdoc");f.hidden=true;i.hidden=false;return}
+ i.hidden=true;f.hidden=false;f.srcdoc=doc()};
 b.addEventListener("click",e=>{if(!e.isTrusted)return;on=!on;render()});
 render()})();`;
 function webDocument(content, format, locale) {
   const t2 = /^ko\b/i.test(String(locale).replace(/_/g, "-")) ? TEXT.ko : TEXT.en;
   const react = format === "react";
   const body = format === "svg" ? { pre: "<!doctype html>", post: `<style>html,body{margin:0}svg{max-width:100%;height:auto}</style>${content.replace(/^﻿?\s*<\?xml[^>]*\?>/i, "")}` } : split(content);
-  const consented = htmlPolicy(true).replace("script-src 'unsafe-inline'", react ? "script-src 'unsafe-inline' blob:" : "script-src 'unsafe-inline'");
+  const policy2 = react ? htmlPolicy().replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' blob:") : htmlPolicy();
   const config = {
     ...body,
     react,
     links: "(" + hashLinkScript + ")();",
-    off: htmlPolicy(false),
-    on: consented,
-    t: react ? { off: t2.reactOff, on: t2.reactOn, allow: t2.reactAllow, block: t2.reactBlock } : { off: t2.htmlOff, on: t2.htmlOn, allow: t2.htmlAllow, block: t2.htmlBlock }
+    policy: policy2,
+    t: { off: t2.reactOff, on: t2.reactOn, allow: t2.reactAllow, block: t2.reactBlock }
   };
   const lang = t2 === TEXT.ko ? "ko" : "en";
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; connect-src 'none'; frame-src about:; base-uri 'none'; form-action 'none'; object-src 'none'"><title>${attr(t2.title)}</title><style>${STYLE}</style></head><body><div class="bar" role="region" aria-label="${attr(t2.region)}"><p id="m" aria-live="polite"></p><button id="b" type="button"></button></div><div class="stage"><iframe id="f" title="${attr(t2.title)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><div id="i" class="idle" hidden>${attr(t2.idle)}</div></div><script>window.__av=${js(config)};${SCRIPT}</script></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; connect-src 'none'; frame-src about:; base-uri 'none'; form-action 'none'; object-src 'none'"><title>${attr(t2.title)}</title><style>${STYLE}</style></head><body>` + (react ? `<div class="bar" role="region" aria-label="${attr(t2.region)}"><p id="m" aria-live="polite"></p><button id="b" type="button"></button></div>` : "") + `<div class="stage"><iframe id="f" title="${attr(t2.title)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><div id="i" class="idle" hidden>${attr(t2.idle)}</div></div><script>window.__av=${js(config)};${SCRIPT}</script></body></html>`;
 }
 
 // src/server/web-preview.ts

@@ -11208,8 +11208,8 @@ import { useEffect as useEffect6, useRef as useRef5, useState as useState6, useI
 import { useEffect as useEffect3, useRef as useRef2, useState as useState4 } from "react";
 
 // src/shared/html-policy.ts
-function htmlPolicy(allowExternal, hostFrame = false) {
-  const https = allowExternal ? " https:" : "";
+function htmlPolicy(hostFrame = false) {
+  const https = " https:";
   return [
     "default-src 'none'",
     "script-src 'unsafe-inline'" + https,
@@ -11224,39 +11224,6 @@ function htmlPolicy(allowExternal, hostFrame = false) {
     "object-src 'none'"
   ].join("; ");
 }
-var offlineMarkupScript = String.raw`(function offlineMarkup(source) {
-  if (!/https:\/\/|(?:src|href)\s*=\s*["']\/\//i.test(source)) return source;
-  const template = document.createElement("template");
-  template.innerHTML = source;
-  const passiveHtml = new Set("a address article aside b blockquote br caption cite code dd del details div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hr i kbd li main mark nav ol p pre s samp section small span strong sub summary sup table tbody td tfoot th thead time tr u ul var".split(" "));
-  const passiveSvg = new Set("svg g a path circle ellipse rect line polygon polyline text tspan title desc".split(" "));
-  const svgAttrs = new Set("viewBox preserveAspectRatio width height x y dx dy cx cy rx ry r x1 y1 x2 y2 d points transform opacity stroke-width text-anchor font-size".split(" "));
-  const htmlAttrs = new Set("id class lang dir role aria-label colspan rowspan open".split(" "));
-  const output = document.createElement("template");
-  const doc = output.content.ownerDocument;
-  function copy(node, parent) {
-    if (node.nodeType === 3) { parent.appendChild(doc.createTextNode(node.data)); return; }
-    if (node.nodeType !== 1) return;
-    const tag = node.localName;
-    if (["script","style","link","meta","iframe","object","embed","template","noscript","base","title"].includes(tag)) return;
-    const svg = node.namespaceURI === "http://www.w3.org/2000/svg";
-    const keep = svg ? passiveSvg.has(tag) : passiveHtml.has(tag);
-    let target = parent;
-    if (keep) {
-      target = svg ? doc.createElementNS(node.namespaceURI, tag) : doc.createElement(tag);
-      for (const {name,value} of node.attributes) {
-        if (htmlAttrs.has(name) || (tag === "a" && (name === "href" || (svg && name === "xlink:href")) && value[0] === "#") || (svg && (svgAttrs.has(name) ||
-            ((name === "fill" || name === "stroke") && /^(?:#[0-9a-f]{3,8}|[a-z]+)$/i.test(value))))) target.setAttribute(name, value);
-      }
-      parent.appendChild(target);
-    } else if (tag === "img" && node.alt) {
-      parent.appendChild(doc.createTextNode(node.alt));
-    }
-    for (const child of node.childNodes) copy(child, target);
-  }
-  for (const node of template.content.childNodes) copy(node, output.content);
-  return output.innerHTML;
-})`;
 var hashLinkScript = String.raw`(function artifactHashLinks() {
   const decode = text => { try { return decodeURIComponent(text); } catch (_) { return text; } };
   function jump(hash) {
@@ -11274,12 +11241,6 @@ var hashLinkScript = String.raw`(function artifactHashLinks() {
     if (typeof href !== "string" || href[0] !== "#") return;
     event.preventDefault();
     jump(href);
-  });
-})`;
-var blockedResourceScript = String.raw`(function artifactBlockedResources(report) {
-  const directives = /^(?:script-src|style-src|img-src|font-src)(?:-elem|-attr)?$/;
-  addEventListener("securitypolicyviolation", event => {
-    if (directives.test(event.effectiveDirective || "") && /^https:/i.test(event.blockedURI || "")) report();
   });
 })`;
 
@@ -11337,35 +11298,31 @@ var HTML_BOOTSTRAP = String.raw`(function artifactBootstrap(config) {
   const channel = "paseo-artifact";
   let child = null, sequence = 0;
   const send = (kind, message = "") => parent.postMessage({ channel, token: config.token, sequence, kind, message: String(message).slice(0, 4000) }, config.parentOrigin === "null" ? "*" : config.parentOrigin);
-  function contentBridge(revision, watchBlocked) {
+  function contentBridge(revision) {
     const send = (kind, message = "") => parent.postMessage({channel:"paseo-artifact-content", token:revision.token, sequence:revision.sequence, kind, message:String(message).slice(0,4000)}, "*");
     addEventListener("error", event => {
       const resource = event.target && (event.target.currentSrc || event.target.src || event.target.href);
-      if (!revision.allowExternal && typeof resource === "string" && /^https?:/i.test(resource)) return;
       send("error", event.message || (resource ? revision.resourceError + resource : revision.runtimeError));
     }, true);
     addEventListener("unhandledrejection", event => send("error", event.reason?.message || event.reason));
-    if (!revision.allowExternal) watchBlocked(() => send("blocked"));
     const applied = () => { send("ContentApplied"); requestAnimationFrame(() => send("ready")); };
     if (document.readyState === "loading") addEventListener("DOMContentLoaded", applied, {once:true}); else applied();
   }
   addEventListener("message", event => {
     const data = event.data;
-    if (child && event.source === child.contentWindow && event.origin === "null" && data && data.channel === "paseo-artifact-content" && data.token === config.token && data.sequence === sequence && ["ContentApplied","ready","error","blocked"].includes(data.kind) && typeof data.message === "string") {
+    if (child && event.source === child.contentWindow && event.origin === "null" && data && data.channel === "paseo-artifact-content" && data.token === config.token && data.sequence === sequence && ["ContentApplied","ready","error"].includes(data.kind) && typeof data.message === "string") {
       send(data.kind, data.message);
       return;
     }
     if (event.source !== parent || event.origin !== config.parentOrigin || !data || data.channel !== channel || data.token !== config.token || data.kind !== "SetContent" || !Number.isSafeInteger(data.sequence) || data.sequence <= sequence || typeof data.content !== "string" || data.content.length > 512_000) return;
     sequence = data.sequence;
     try {
-      const offlineMarkup = ${offlineMarkupScript};
-      const source = config.allowExternal ? data.content : offlineMarkup(data.content);
-      const parsed = new DOMParser().parseFromString(source, "text/html");
+      const parsed = new DOMParser().parseFromString(data.content, "text/html");
       const policy = parsed.createElement("meta");
       policy.httpEquiv = "Content-Security-Policy";
       policy.content = config.contentPolicy;
       const script = parsed.createElement("script");
-      script.textContent = "(" + contentBridge.toString() + ")(" + JSON.stringify({token:config.token,sequence,allowExternal:config.allowExternal,resourceError:config.resourceError,runtimeError:config.runtimeError}).replace(/</g, "\\u003c") + ", " + ${blockedResourceScript} + ");";
+      script.textContent = "(" + contentBridge.toString() + ")(" + JSON.stringify({token:config.token,sequence,resourceError:config.resourceError,runtimeError:config.runtimeError}).replace(/</g, "\\u003c") + ");";
       const links = parsed.createElement("script");
       links.textContent = "(" + ${hashLinkScript} + ")();";
       parsed.head.prepend(policy, script, links);
@@ -11385,25 +11342,24 @@ var HTML_BOOTSTRAP = String.raw`(function artifactBootstrap(config) {
   });
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => send("ReadyForContent"), {once:true}); else send("ReadyForContent");
 })`;
-function htmlDocument(code, token, parentOrigin = "null", allowExternal = false) {
+function htmlDocument(code, token, parentOrigin = "null") {
   if (code.length > MAX_SOURCE_LENGTH) throw new Error(ui("Preview code exceeds 512 KB.", "\uBBF8\uB9AC\uBCF4\uAE30 \uCF54\uB4DC\uAC00 512KB\uB97C \uB118\uC2B5\uB2C8\uB2E4."));
   const config = JSON.stringify({
     token,
     sequence: 0,
     parentOrigin,
-    allowExternal,
-    contentPolicy: htmlPolicy(allowExternal),
+    contentPolicy: htmlPolicy(),
     title: ui("Artifact document", "\uC544\uD2F0\uD329\uD2B8 \uBB38\uC11C"),
     resourceError: ui("Could not load resource: ", "\uB9AC\uC18C\uC2A4\uB97C \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: "),
     runtimeError: ui("HTML runtime error", "HTML \uC2E4\uD589 \uC624\uB958")
   }).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="${uiLocale()}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${htmlPolicy(allowExternal, true)}"><style>html,body{width:100%;height:100%;margin:0;overflow:hidden}</style><script>${HTML_BOOTSTRAP}(${config});</script></head><body></body></html>`;
+  return `<!doctype html><html lang="${uiLocale()}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${htmlPolicy(true)}"><style>html,body{width:100%;height:100%;margin:0;overflow:hidden}</style><script>${HTML_BOOTSTRAP}(${config});</script></head><body></body></html>`;
 }
 function readHtmlMessage(event2, frame, token) {
   if (!frame.contentWindow || event2.source !== frame.contentWindow || event2.origin !== "null") return null;
   const data = event2.data;
   if (!data || data.channel !== "paseo-artifact" || data.token !== token || !Number.isSafeInteger(data.sequence) || data.sequence < 0 || typeof data.message !== "string") return null;
-  if (!["ReadyForContent", "ContentApplied", "ready", "error", "blocked"].includes(data.kind)) return null;
+  if (!["ReadyForContent", "ContentApplied", "ready", "error"].includes(data.kind)) return null;
   return { kind: data.kind, sequence: data.sequence, message: data.message.slice(0, 4e3) };
 }
 var loadReactRuntime = (frame, setup) => __async(null, null, function* () {
@@ -11412,9 +11368,7 @@ var loadReactRuntime = (frame, setup) => __async(null, null, function* () {
 });
 
 // src/client/preview-session.ts
-var referencesExternalResources = (code) => /https:\/\/|(?:src|href)\s*=\s*["']\/\//i.test(code);
-function createPreviewSession(frame, kind, initial, report, loader = loadReactRuntime, options = {}) {
-  const allowExternal = kind === "html" && options.allowExternal === true;
+function createPreviewSession(frame, kind, initial, report, loader = loadReactRuntime) {
   const host = frame.ownerDocument.defaultView;
   const token = host.crypto.randomUUID(), parentOrigin = host.location.origin;
   let disposed = false, code = initial, runtime, unlisten;
@@ -11457,10 +11411,6 @@ function createPreviewSession(frame, kind, initial, report, loader = loadReactRu
         return;
       }
       if (data2.sequence !== sequence || data2.sequence !== posted) return;
-      if (data2.kind === "blocked") {
-        if (!allowExternal) options.onExternalBlocked?.(data2.sequence);
-        return;
-      }
       if (data2.kind === "ContentApplied") applied = data2.sequence;
       else if (data2.kind === "ready" && applied === data2.sequence) status({ state: "ready" });
       else if (data2.kind === "error") status({ state: "error", message: data2.message });
@@ -11486,7 +11436,7 @@ function createPreviewSession(frame, kind, initial, report, loader = loadReactRu
     runtime.updateSandbox(setup);
   };
   function update(next) {
-    if (disposed || next === code || allowExternal) return;
+    if (disposed || next === code) return;
     code = next;
     sequence++;
     loading();
@@ -11504,7 +11454,7 @@ function createPreviewSession(frame, kind, initial, report, loader = loadReactRu
   loading();
   if (kind === "html") {
     try {
-      frame.srcdoc = htmlDocument("", token, parentOrigin, allowExternal);
+      frame.srcdoc = htmlDocument("", token, parentOrigin);
     } catch (error) {
       fail(error);
     }
@@ -11556,7 +11506,7 @@ function createPreviewSession(frame, kind, initial, report, loader = loadReactRu
 
 // src/client/preview.tsx
 import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
-function Preview({ kind, code, running, restart, onError, onStatus, externalAllowed = false, onExternalChange }) {
+function Preview({ kind, code, running, restart, onError, onStatus }) {
   useUiLocale();
   const frame = useRef2(null), session = useRef2(null);
   const latest = useRef2(code), callback = useRef2(onError), lastSent = useRef2(null);
@@ -11564,51 +11514,37 @@ function Preview({ kind, code, running, restart, onError, onStatus, externalAllo
   callback.current = onError;
   const report = useRef2(onStatus);
   report.current = onStatus;
-  const [status, setStatus] = useState4({ state: "loading" }), [blocked, setBlocked] = useState4(false);
-  const external = kind === "html" && externalAllowed, mentions = kind === "html" && referencesExternalResources(code);
+  const [status, setStatus] = useState4({ state: "loading" });
   useEffect3(() => {
     if (!running || !frame.current) return;
     const current2 = createPreviewSession(frame.current, kind, latest.current, (next) => {
       setStatus(next);
-      if (next.state === "loading") setBlocked(false);
       callback.current(next.state === "error" ? next.message ?? ui("Runtime error", "\uC2E4\uD589 \uC624\uB958") : null);
       report.current?.(next);
-    }, void 0, { allowExternal: external, onExternalBlocked: () => setBlocked(true) });
+    });
     session.current = current2;
     lastSent.current = latest.current;
     return () => {
       session.current = null;
       current2.dispose();
     };
-  }, [kind, running, restart, external]);
+  }, [kind, running, restart]);
   useEffect3(() => {
-    if (!running || external || code === lastSent.current) return;
+    if (!running || code === lastSent.current) return;
     const timer = setTimeout(() => {
       session.current?.update(code);
       lastSent.current = code;
     }, 300);
     return () => clearTimeout(timer);
-  }, [code, running, external]);
+  }, [code, running]);
   if (!running) return /* @__PURE__ */ jsx3("div", { style: { padding: 28, lineHeight: 1.7, textAlign: "center", color: "var(--av-muted,#777)" }, children: /* @__PURE__ */ jsx3("p", { children: ui("The preview is paused.", "\uBBF8\uB9AC\uBCF4\uAE30\uAC00 \uC77C\uC2DC \uC911\uC9C0\uB418\uC5C8\uC2B5\uB2C8\uB2E4.") }) });
-  const barStyle = { display: "flex", alignItems: "center", gap: 10, flex: "none", padding: "6px 10px", fontSize: 12, borderBottom: "1px solid var(--av-border,#ddd)", background: "var(--av-raised,#f5f5f5)", color: "var(--av-muted,#777)" };
-  const buttonStyle = { flex: "none", height: 26, padding: "0 10px", border: "1px solid var(--av-border,#ddd)", borderRadius: 7, background: "transparent", color: "inherit", font: "inherit", fontWeight: 600, cursor: "pointer" };
-  return /* @__PURE__ */ jsxs3("div", { style: { position: "relative", height: "100%", minHeight: 160, display: "flex", flexDirection: "column" }, children: [
-    kind === "html" && (mentions || blocked) && !external && onExternalChange && /* @__PURE__ */ jsxs3("div", { style: barStyle, role: "status", "data-testid": "artifact-external-notice", "data-external": "blocked", children: [
-      /* @__PURE__ */ jsx3("span", { style: { flex: 1, minWidth: 0 }, children: mentions ? ui("This artifact refers to external https resources. Only its static text and basic shapes are shown; allow external resources to run the full document.", "\uC774 \uC544\uD2F0\uD329\uD2B8\uB294 \uC678\uBD80 https \uB9AC\uC18C\uC2A4\uB97C \uCC38\uC870\uD574\uC694. \uC815\uC801 \uD14D\uC2A4\uD2B8\uC640 \uAE30\uBCF8 \uB3C4\uD615\uB9CC \uBCF4\uC5EC \uC8FC\uACE0 \uC788\uC5B4\uC694. \uC804\uCCB4 \uBB38\uC11C\uB97C \uC2E4\uD589\uD558\uB824\uBA74 \uC678\uBD80 \uB9AC\uC18C\uC2A4\uB97C \uD5C8\uC6A9\uD558\uC138\uC694.") : ui("This artifact tried to load external https resources, and they were blocked. Allow external resources to load them.", "\uC774 \uC544\uD2F0\uD329\uD2B8\uAC00 \uC678\uBD80 https \uB9AC\uC18C\uC2A4\uB97C \uBD88\uB7EC\uC624\uB824 \uD588\uACE0 \uCC28\uB2E8\uB410\uC5B4\uC694. \uBD88\uB7EC\uC624\uB824\uBA74 \uC678\uBD80 \uB9AC\uC18C\uC2A4\uB97C \uD5C8\uC6A9\uD558\uC138\uC694.") }),
-      /* @__PURE__ */ jsx3("button", { type: "button", style: buttonStyle, "data-testid": "artifact-external-allow", "aria-label": ui("Allow external resources", "\uC678\uBD80 \uB9AC\uC18C\uC2A4 \uD5C8\uC6A9"), onClick: () => onExternalChange(true), children: ui("Allow external resources", "\uC678\uBD80 \uB9AC\uC18C\uC2A4 \uD5C8\uC6A9") })
-    ] }),
-    external && onExternalChange && /* @__PURE__ */ jsxs3("div", { style: barStyle, role: "status", "data-testid": "artifact-external-notice", "data-external": "allowed", children: [
-      /* @__PURE__ */ jsx3("span", { style: { flex: 1, minWidth: 0 }, children: ui("External https resources are allowed for this version only.", "\uC774 \uBC84\uC804\uC5D0 \uD55C\uD574 \uC678\uBD80 https \uB9AC\uC18C\uC2A4\uB97C \uD5C8\uC6A9\uD588\uC5B4\uC694.") }),
-      /* @__PURE__ */ jsx3("button", { type: "button", style: buttonStyle, "data-testid": "artifact-external-block", "aria-label": ui("Block external resources", "\uC678\uBD80 \uB9AC\uC18C\uC2A4 \uCC28\uB2E8"), onClick: () => onExternalChange(false), children: ui("Block external resources", "\uC678\uBD80 \uB9AC\uC18C\uC2A4 \uCC28\uB2E8") })
-    ] }),
-    /* @__PURE__ */ jsxs3("div", { style: { position: "relative", flex: 1, minHeight: 160 }, children: [
-      /* @__PURE__ */ jsx3("iframe", { ref: frame, title: ui("Artifact preview frame", "\uC544\uD2F0\uD329\uD2B8 \uC2E4\uD589 \uD654\uBA74"), sandbox: kind === "html" ? "allow-scripts" : "allow-scripts allow-same-origin", referrerPolicy: "no-referrer", style: { display: "block", border: 0, width: "100%", height: "100%", minHeight: 160, background: "white" } }),
-      status.state === "loading" && /* @__PURE__ */ jsxs3("div", { role: "status", style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, background: "var(--av-surface,#fff)", color: "var(--av-muted,#777)", fontSize: 13 }, children: [
-        /* @__PURE__ */ jsx3("span", { style: { width: 22, height: 22, border: "2px solid currentColor", borderRightColor: "transparent", borderRadius: "50%", animation: "av-spin .9s linear infinite" } }),
-        /* @__PURE__ */ jsx3("span", { children: ui("Preparing preview\u2026", "\uBBF8\uB9AC\uBCF4\uAE30 \uC900\uBE44 \uC911\u2026") })
-      ] })
+  return /* @__PURE__ */ jsx3("div", { style: { position: "relative", height: "100%", minHeight: 160, display: "flex", flexDirection: "column" }, children: /* @__PURE__ */ jsxs3("div", { style: { position: "relative", flex: 1, minHeight: 160 }, children: [
+    /* @__PURE__ */ jsx3("iframe", { ref: frame, title: ui("Artifact preview frame", "\uC544\uD2F0\uD329\uD2B8 \uC2E4\uD589 \uD654\uBA74"), sandbox: kind === "html" ? "allow-scripts" : "allow-scripts allow-same-origin", referrerPolicy: "no-referrer", style: { display: "block", border: 0, width: "100%", height: "100%", minHeight: 160, background: "white" } }),
+    status.state === "loading" && /* @__PURE__ */ jsxs3("div", { role: "status", style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, background: "var(--av-surface,#fff)", color: "var(--av-muted,#777)", fontSize: 13 }, children: [
+      /* @__PURE__ */ jsx3("span", { style: { width: 22, height: 22, border: "2px solid currentColor", borderRightColor: "transparent", borderRadius: "50%", animation: "av-spin .9s linear infinite" } }),
+      /* @__PURE__ */ jsx3("span", { children: ui("Preparing preview\u2026", "\uBBF8\uB9AC\uBCF4\uAE30 \uC900\uBE44 \uC911\u2026") })
     ] })
-  ] });
+  ] }) });
 }
 
 // src/client/code-editor.tsx
@@ -36528,7 +36464,6 @@ function Workbench({ record, onEdit, onSave, onFix, saving = false, conflict = f
   const [fullscreen, setFullscreen] = useState6(null);
   const [runtimeError, setRuntimeError] = useState6(null);
   const [runtimeState, setRuntimeState] = useState6("loading");
-  const [external, setExternal] = useState6(null);
   const [feedback, setFeedback] = useTransientMessage(), [sending, setSending] = useState6(false);
   const root = useRef5(null);
   const lastComplete = useRef5(null), previousIdentity = useRef5(record.id);
@@ -36545,7 +36480,6 @@ function Workbench({ record, onEdit, onSave, onFix, saving = false, conflict = f
     setDialog(null);
     setRenaming(false);
     setView("preview");
-    setExternal(null);
   }, [record.id, autoPreview]);
   useEffect6(() => {
     const sync = () => setFullscreen((value) => document.fullscreenElement && document.fullscreenElement === root.current ? "native" : value === "native" ? null : value);
@@ -36585,11 +36519,6 @@ function Workbench({ record, onEdit, onSave, onFix, saving = false, conflict = f
   const running = !!current2 && execution[current2.kind];
   const currentError = runtimeError && previewVersion && runtimeError.version.id === previewVersion.id && runtimeError.version.code === previewVersion.code ? runtimeError : null;
   const title = record.title || current2?.title || ui("Artifact", "\uC544\uD2F0\uD329\uD2B8");
-  const externalKey = previewVersion ? JSON.stringify([record.id, previewVersion.source, previewVersion.artifactVersion ?? null, previewVersion.kind]) : null;
-  const externalAllowed = !!external && !!previewVersion && external.key === externalKey && external.code === previewVersion.code;
-  useEffect6(() => {
-    if (external && !externalAllowed) setExternal(null);
-  }, [external, externalAllowed]);
   const shown = useRef5(onShown);
   shown.current = onShown;
   useEffect6(() => {
@@ -36783,7 +36712,7 @@ function Workbench({ record, onEdit, onSave, onFix, saving = false, conflict = f
             setExecution((value) => ({ ...value, [current2.kind]: true }));
             setRuntimeError(null);
           }, children: ui("Start preview", "\uBBF8\uB9AC\uBCF4\uAE30 \uC2DC\uC791") })
-        ] }) }) : /* @__PURE__ */ jsx7(Preview, { kind: previewVersion.kind, code: previewVersion.code, running: true, restart, externalAllowed, onExternalChange: (allow) => setExternal(allow && externalKey ? { key: externalKey, code: previewVersion.code } : null), onError: () => {
+        ] }) }) : /* @__PURE__ */ jsx7(Preview, { kind: previewVersion.kind, code: previewVersion.code, running: true, restart, onError: () => {
         }, onStatus: (status) => {
           if (status.source !== previewVersion.code) return;
           setRuntimeState(status.state);
