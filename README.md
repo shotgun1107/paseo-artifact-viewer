@@ -12,20 +12,20 @@ Preview HTML, SVG, and React beside your [Paseo](https://github.com/getpaseo/pas
 
 ## Install
 
-Use Paseo desktop or web with a daemon running Paseo **0.16.1 through 0.21.x** and a Node runtime with SQLite support. Enable trusted plugins on the daemon, then install the [published release](https://www.npmjs.com/package/paseo-artifact-viewer/v/0.9.6).
+Use Paseo desktop or web with a daemon running Paseo **0.16.1 through 0.21.x** and a Node runtime with SQLite support. Enable trusted plugins on the daemon, then install the [published release](https://www.npmjs.com/package/paseo-artifact-viewer/v/0.9.7).
 
 ~~~sh
-paseo plugin add npm:paseo-artifact-viewer@0.9.6
+paseo plugin add npm:paseo-artifact-viewer@0.9.7
 ~~~
 
 <details>
 <summary>Install from GitHub</summary>
 
 ~~~sh
-paseo plugin add git:shotgun1107/paseo-artifact-viewer --ref v0.9.6
+paseo plugin add git:shotgun1107/paseo-artifact-viewer --ref v0.9.7
 ~~~
 
-For a folder install, extract the [release archive](https://github.com/shotgun1107/paseo-artifact-viewer/releases/tag/v0.9.6) and select its `package` directory.
+For a folder install, extract the [release archive](https://github.com/shotgun1107/paseo-artifact-viewer/releases/tag/v0.9.7) and select its `package` directory.
 
 </details>
 
